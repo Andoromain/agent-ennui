@@ -1,0 +1,44 @@
+# Configuration exemple pour Agent qui s'ennui
+# Copier vers config.yaml et adapter
+
+url: "http://sdainterface.test"
+
+agent:
+  type: "claude-code"  # claude-code, codex, gemini, custom
+  command: "claude"
+  args: ["-p"]
+  timeout: 120
+
+browser:
+  headless: false          # true pour CI/CD
+  viewport_width: 1280
+  viewport_height: 720
+  slow_mo: 100             # ms entre actions (visible)
+  record_video: false
+  video_dir: "./videos"
+
+session:
+  duration_minutes: 10
+  max_actions: 200
+  crash_dir: "./crashes"
+  screenshot_on_action: false
+  ignore_selectors:
+    - "a[href*='logout']"
+    - "a[href*='deconnexion']"
+    - "button:contains('Payer')"
+    - "button:contains('Supprimer tout')"
+    - "[data-testid='production-only']"
+
+scenarios:
+  - type: "explorer"
+    weight: 0.4
+    config: {}
+  - type: "form_fuzzer"
+    weight: 0.3
+    config: {}
+  - type: "crud_tester"
+    weight: 0.2
+    config: {}
+  - type: "chaos"
+    weight: 0.1
+    config: {}

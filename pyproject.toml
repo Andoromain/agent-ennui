@@ -1,0 +1,54 @@
+[project]
+name = "agent-ennui"
+version = "0.1.0"
+description = "Agent IA qui explore ton app web comme un utilisateur qui s'ennuie - chaos monkey cognitif"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Ando RAZAFINANDRASANA", email = "andoajpr@gmail.com"}
+]
+keywords = ["testing", "chaos-monkey", "ai-agent", "playwright", "laravel", "fuzzing"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "rich>=13.7.0",
+    "pydantic>=2.6.0",
+    "typer>=0.9.0",
+    "playwright>=1.40.0",
+    "pyyaml>=6.0",
+    "faker>=25.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-mock>=3.12.0",
+    "pytest-asyncio>=0.23.0",
+    "ruff>=0.3.0",
+]
+
+[project.scripts]
+agent-ennui = "agent_ennui.cli:app"
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.typer]
+rich_help = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

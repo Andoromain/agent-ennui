@@ -1,0 +1,2 @@
+[console_scripts]
+agent-ennui = agent_ennui.cli:app
