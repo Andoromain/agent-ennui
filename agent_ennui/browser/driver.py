@@ -1,5 +1,6 @@
 """Wrapper Playwright pour navigateur visible (CDP)"""
 import asyncio
+import json
 import os
 import shutil
 from pathlib import Path
@@ -11,13 +12,17 @@ from rich.console import Console
 console = Console()
 
 from ..models import Action, ActionResult, BrowserConfig, ElementInfo, PageState
+from .protection import GUARD_SCRIPT, host_of, parse_rules
 
 
 class BrowserDriver:
     """Gère le navigateur Playwright avec support visible/headless"""
 
-    def __init__(self, config: BrowserConfig):
+    def __init__(self, config: BrowserConfig, ignore_selectors: list[str], allowed_hosts: list[str]):
         self.config = config
+        self._rules = parse_rules(ignore_selectors)
+        self._allowed_hosts = {host.lower() for host in allowed_hosts}
+        self._last_url: Optional[str] = None
         self.playwright = None
         self.browser: Optional[Browser] = None
         self.context: Optional[BrowserContext] = None
@@ -69,12 +74,49 @@ class BrowserDriver:
             # Exposer la page pour CDP
             pass
 
+        await self.context.route("**/*", self._block_foreign_navigation)
+
         self.page = await self.context.new_page()
+        await self._install_guard()
 
         # Injecter des helpers pour détection erreurs
         await self._inject_error_detectors()
 
         console.print(f"[green]🌐 Navigateur lancé ({'visible' if not self.config.headless else 'headless'})[/]")
+
+    async def _install_guard(self):
+        """Vérifie les sélecteurs à ignorer puis les protège dans chaque page"""
+        for rule in self._rules:
+            try:
+                await self.page.evaluate("css => document.querySelector(css)", rule["css"])
+            except Exception as e:
+                raise ValueError(f"ignore_selectors invalide : {rule['source']}") from e
+        await self.context.add_init_script(GUARD_SCRIPT.replace("__RULES__", json.dumps(self._rules)))
+
+    def is_allowed(self, url: str) -> bool:
+        """L'URL appartient-elle à l'application testée ?"""
+        return host_of(url) in self._allowed_hosts
+
+    async def _block_foreign_navigation(self, route):
+        """Empêche une page de partir vers un autre site"""
+        request = route.request
+        if request.is_navigation_request() and not request.frame.parent_frame and not self.is_allowed(request.url):
+            await route.abort("aborted")
+        else:
+            await route.continue_()
+
+    async def _refusal(self, action: Action) -> Optional[str]:
+        """Raison de refuser l'action, ou None si elle est permise"""
+        if action.type.value == "navigate":
+            if not self.is_allowed(action.url or ""):
+                return f"hors du site testé : {action.url}"
+            rule = await self.page.evaluate("url => window.__agent_ennui_ignored_url(url)", action.url)
+        elif action.selector:
+            target = self.page.locator(action.selector).first
+            rule = await target.evaluate("el => window.__agent_ennui_ignored(el)", timeout=5000)
+        else:
+            return None
+        return f"protégé par ignore_selectors : {rule}" if rule else None
 
     async def _inject_error_detectors(self):
         """Injecte des listeners pour capturer erreurs JS, réseau, console"""
@@ -137,6 +179,12 @@ class BrowserDriver:
             raise RuntimeError("Navigateur non démarré")
 
         await self.page.goto(url, wait_until=wait_until, timeout=30000)
+        if not self.is_allowed(self.page.url):
+            raise RuntimeError(
+                f"{url} redirige vers {host_of(self.page.url)}. "
+                "Si ce site fait partie de l'application, ajoute-le à session.allowed_hosts."
+            )
+        self._last_url = self.page.url
         return await self.get_page_state()
 
     async def get_page_state(self, screenshot: bool = False) -> PageState:
@@ -155,7 +203,7 @@ class BrowserDriver:
         # Extraire éléments interactifs
         elements = await self._extract_elements()
         forms = await self._extract_forms()
-        links = await self._extract_links()
+        links = [link for link in await self._extract_links() if self.is_allowed(link["href"])]
         buttons = await self._extract_buttons()
 
         screenshot_path = None
@@ -180,6 +228,7 @@ class BrowserDriver:
                 const elements = [];
                 const selectors = 'a, button, input, select, textarea, [role="button"], [onclick], [href]';
                 document.querySelectorAll(selectors).forEach(el => {
+                    if (window.__agent_ennui_ignored(el)) return;
                     const rect = el.getBoundingClientRect();
                     if (rect.width > 0 && rect.height > 0) {
                         elements.push({
@@ -205,6 +254,7 @@ class BrowserDriver:
             () => {
                 const forms = [];
                 document.querySelectorAll('form').forEach(form => {
+                    if (window.__agent_ennui_ignored(form)) return;
                     const fields = [];
                     form.querySelectorAll('input, select, textarea').forEach(field => {
                         fields.push({
@@ -236,6 +286,7 @@ class BrowserDriver:
             () => {
                 const links = [];
                 document.querySelectorAll('a[href]').forEach(a => {
+                    if (window.__agent_ennui_ignored(a)) return;
                     const href = a.href;
                     // Ignorer ancres, javascript:, mailto:, tel:
                     if (!href.startsWith('#') && !href.startsWith('javascript:') && !href.startsWith('mailto:') && !href.startsWith('tel:')) {
@@ -257,6 +308,7 @@ class BrowserDriver:
             () => {
                 const buttons = [];
                 document.querySelectorAll('button, input[type="submit"], input[type="button"], [role="button"]').forEach(btn => {
+                    if (window.__agent_ennui_ignored(btn)) return;
                     buttons.push({
                         selector: btn.tagName.toLowerCase() + (btn.id ? '#' + btn.id : '') + (btn.className ? '.' + btn.className.split(' ').join('.') : ''),
                         text: btn.innerText?.trim() || btn.value || '',
@@ -277,6 +329,10 @@ class BrowserDriver:
         screenshot_path = None
 
         try:
+            refusal = await self._refusal(action)
+            if refusal:
+                return ActionResult(action=action, success=False, error=f"Refusé, {refusal}", duration_ms=0)
+
             if action.type.value == "navigate":
                 await self.page.goto(action.url, wait_until="networkidle", timeout=30000)
 
@@ -312,6 +368,13 @@ class BrowserDriver:
 
             # Attendre un peu pour que la page se stabilise
             await self.page.wait_for_load_state("networkidle", timeout=10000)
+
+            # Une redirection du serveur peut quand même sortir du site
+            if not self.is_allowed(self.page.url):
+                foreign = self.page.url
+                await self.page.goto(self._last_url, wait_until="networkidle", timeout=30000)
+                raise RuntimeError(f"Sortie du site annulée : {foreign}")
+            self._last_url = self.page.url
 
             duration = int((asyncio.get_event_loop().time() - start) * 1000)
             new_state = await self.get_page_state(screenshot=screenshot)

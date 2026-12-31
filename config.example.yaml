@@ -1,7 +1,7 @@
 # Configuration exemple pour Agent qui s'ennui
 # Copier vers config.yaml et adapter
 
-url: "http://sdainterface.test"
+url: "http://localhost:8000"
 
 agent:
   type: "claude-code"  # claude-code, codex, gemini, custom
@@ -22,12 +22,19 @@ session:
   max_actions: 200
   crash_dir: "./crashes"
   screenshot_on_action: false
+  # Remplace la liste par défaut. CSS, ou balise:contains('texte')
   ignore_selectors:
     - "a[href*='logout']"
     - "a[href*='deconnexion']"
+    - "form[action*='logout']"
+    - "form[action*='deconnexion']"
     - "button:contains('Payer')"
+    - "input:contains('Payer')"
+    - "a:contains('Payer')"
     - "button:contains('Supprimer tout')"
     - "[data-testid='production-only']"
+  # Autres hôtes autorisés, en plus de celui de l'URL testée
+  allowed_hosts: []
 
 scenarios:
   - type: "explorer"

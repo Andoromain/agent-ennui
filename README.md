@@ -1,6 +1,6 @@
 # Agent qui s'ennuie 🤖
 
-Un agent IA qui explore ton application Laravel (ou toute app web) comme un utilisateur qui s'ennuie : il clique partout, remplit des formulaires, teste les limites, et rapporte les crashes.
+Un agent IA qui explore n'importe quelle application web comme un utilisateur qui s'ennuie : il clique partout, remplit des formulaires, teste les limites, et rapporte les crashes.
 
 ## Concept
 
@@ -12,10 +12,12 @@ Contrairement aux tests automatisés classiques, cet agent :
 - **Improvise** des scénarios inattendus
 - **Rapporte** avec captures d'écran et logs
 
+> ⚠️ Cet outil envoie des données invalides et clique sur des boutons de suppression. Utilise-le seulement sur une application qui t'appartient ou que tu as le droit de tester, avec une base de test. Le contenu des pages (titres, liens, boutons, champs) est envoyé à l'agent IA choisi.
+
 ## Installation
 
 ```bash
-git clone git@github.com:Andoromain/agent-ennui.git
+git clone https://github.com/Andoromain/agent-ennui.git
 ./agent-ennui/install.sh
 ```
 
@@ -26,8 +28,8 @@ Mettre à jour : `git pull` puis `./install.sh`. Désinstaller : `uv tool uninst
 ## Utilisation
 
 ```bash
-# Lance l'agent sur ton app Laravel locale (Chrome visible)
-agent-ennui http://sdainterface.test
+# Lance l'agent sur ton application locale (Chrome visible)
+agent-ennui http://monapp.test
 
 # Avec un agent spécifique
 agent-ennui http://localhost:8000 --agent codex
@@ -36,7 +38,7 @@ agent-ennui http://localhost:8000 --agent codex
 agent-ennui https://staging.monapp.com --headless --duration 5
 
 # Configuration complète
-agent-ennui http://sdainterface.test --config config.yaml
+agent-ennui http://monapp.test --config config.yaml
 ```
 
 ## Exemple de session
@@ -45,7 +47,7 @@ agent-ennui http://sdainterface.test --config config.yaml
 ┌─────────────────────────────────────────────────────────────────┐
 │                    🤖 AGENT QUI S'ENNUIE                        │
 ├─────────────────────────────────────────────────────────────────┤
-│  URL: http://sdainterface.test                                  │
+│  URL: http://monapp.test                                        │
 │  Agent: Claude Code (visible-browser)                           │
 │  Durée: 10 min                                                  │
 ├─────────────────────────────────────────────────────────────────┤
@@ -59,7 +61,7 @@ agent-ennui http://sdainterface.test --config config.yaml
 │  [00:35] 📋 Formulaire "Créer facture" - remplit avec faker    │
 │  [00:40] ✅ Succès - facture créée (montant: -999999€)         │
 │  [01:02] 🗑️  Clic "Supprimer" sans confirmation                │
-│  [01:03] ⚠️  EXCEPTION Laravel: "Trying to get property..."    │
+│  [01:03] ⚠️  EXCEPTION: "Trying to get property..."            │
 │  [01:04] 📸 Capture: crash_002.png                              │
 ├─────────────────────────────────────────────────────────────────┤
 │  RAPPORT FINAL                                                  │
@@ -114,37 +116,14 @@ agent-ennui/
 
 ## Configuration (config.yaml)
 
-```yaml
-url: "http://sdainterface.test"
-agent:
-  type: "claude-code"  # claude-code, codex, gemini, custom
-  command: "claude"
-  args: ["-p"]
-  timeout: 120
+Copie `config.example.yaml` vers `config.yaml` et adapte-le. L'URL donnée dans la commande est prioritaire.
 
-browser:
-  headless: false          # true pour CI
-  viewport: [1280, 720]
-  slow_mo: 100             # ms entre actions (visible)
-  record_video: false
+## Garde-fous
 
-session:
-  duration_minutes: 10
-  max_actions: 200
-  crash_dir: "./crashes"
+- **Boutons et liens protégés** (`session.ignore_selectors`) : par défaut, déconnexion, « Payer » et « Supprimer tout ». Ta propre liste remplace celle par défaut. Syntaxe : du CSS, ou `balise:contains('texte')`.
+- **Un seul site** : l'agent reste sur l'hôte de l'URL testée. Pour en autoriser d'autres : `session.allowed_hosts`. Si le serveur redirige ailleurs, la page est chargée une fois, puis l'agent revient en arrière.
 
-scenarios:
-  - explorer: {weight: 0.4}
-  - form_fuzzer: {weight: 0.3}
-  - crud_tester: {weight: 0.2}
-  - chaos: {weight: 0.1}
-
-# Patterns à ignorer (ex: logout, paiement)
-ignore_selectors:
-  - "a[href*='logout']"
-  - "button:contains('Payer')"
-  - "[data-testid='production-only']"
-```
+Ces garde-fous ne couvrent pas tout : un bouton « Supprimer » simple reste cliquable, c'est le but de l'outil.
 
 ## Scénarios intégrés
 

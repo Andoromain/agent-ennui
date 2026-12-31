@@ -15,6 +15,7 @@ from rich.text import Text
 from . import __version__
 from .agent import AgentType, create_agent, get_default_agents
 from .browser import BrowserDriver
+from .browser.protection import host_of
 from .models import ActionType, AppConfig, AgentConfig, BrowserConfig, ScenarioConfig, SessionConfig, SessionReport
 from .reporter import CrashCollector, Reporter
 from .scenarios import get_all_scenarios
@@ -211,10 +212,15 @@ async def _run_session(config: AppConfig):
     agent = create_agent(config.agent)
 
     # Navigateur
-    browser = BrowserDriver(config.browser)
-    await browser.start(crash_dir)
+    browser = BrowserDriver(
+        config.browser,
+        ignore_selectors=config.session.ignore_selectors,
+        allowed_hosts=[host_of(config.url) or "", *config.session.allowed_hosts],
+    )
 
     try:
+        await browser.start(crash_dir)
+
         # Navigation initiale
         console.print(f"[cyan]🌐 Navigation vers {config.url}...[/]")
         state = await browser.navigate(config.url)

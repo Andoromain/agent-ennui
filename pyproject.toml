@@ -8,7 +8,7 @@ license = {text = "MIT"}
 authors = [
     {name = "Ando RAZAFINANDRASANA", email = "andoajpr@gmail.com"}
 ]
-keywords = ["testing", "chaos-monkey", "ai-agent", "playwright", "laravel", "fuzzing"]
+keywords = ["testing", "chaos-monkey", "ai-agent", "playwright", "fuzzing"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
@@ -55,3 +55,4 @@ target-version = "py310"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

@@ -2,7 +2,7 @@
 from datetime import datetime
 from enum import Enum
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 
 
@@ -37,15 +37,36 @@ class ScenarioConfig(BaseModel):
     config: dict = Field(default_factory=dict)
 
 
+# Protégés même sans fichier de configuration
+DEFAULT_IGNORE_SELECTORS = [
+    "a[href*='logout']",
+    "a[href*='deconnexion']",
+    "form[action*='logout']",
+    "form[action*='deconnexion']",
+    "[data-testid='production-only']",
+    *(
+        f"{tag}:contains('{text}')"
+        for text in ("Payer", "Supprimer tout", "Déconnexion", "Logout")
+        for tag in ("a", "button", "input", "[role='button']")
+    ),
+]
+
+
 class SessionConfig(BaseModel):
+    # Une faute de frappe ne doit pas désactiver une protection en silence
+    model_config = ConfigDict(extra="forbid")
+
     duration_minutes: int = 10
     max_actions: int = 200
     crash_dir: str = "./crashes"
     screenshot_on_action: bool = False
-    ignore_selectors: list[str] = Field(default_factory=list)
+    ignore_selectors: list[str] = Field(default_factory=lambda: list(DEFAULT_IGNORE_SELECTORS))
+    allowed_hosts: list[str] = Field(default_factory=list)  # en plus de l'hôte de l'URL testée
 
 
 class AppConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     url: str
     agent: AgentConfig
     browser: BrowserConfig = Field(default_factory=BrowserConfig)
