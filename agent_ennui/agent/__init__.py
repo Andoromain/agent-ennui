@@ -243,8 +243,8 @@ class CustomAgent(AgentBase):
         # Envoyer l'état via stdin
         import json
         input_data = json.dumps({
-            "state": state.model_dump(),
-            "history": [h.action.model_dump() for h in history[-5:]],
+            "state": state.model_dump(mode="json"),
+            "history": [h.action.model_dump(mode="json") for h in history[-5:]],
             "scenario": scenario,
         })
 
