@@ -330,5 +330,18 @@ def _create_stats_table(report: SessionReport, action_count: int, elapsed: float
     return Panel(table, title="[bold]STATS EN DIRECT[/]", border_style="magenta")
 
 
-if __name__ == "__main__":
+def entree():
+    """Point d'entrée : la sous-commande `run` est facultative"""
+    import sys
+
+    args = sys.argv[1:]
+    if not args:
+        args = ["--help"]
+        sys.argv.append("--help")
+    if not args or args[0] not in ("run", "--version", "-v"):
+        sys.argv.insert(1, "run")
     app()
+
+
+if __name__ == "__main__":
+    entree()

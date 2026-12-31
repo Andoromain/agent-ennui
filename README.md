@@ -15,24 +15,28 @@ Contrairement aux tests automatisés classiques, cet agent :
 ## Installation
 
 ```bash
-pip install -e .
-playwright install chromium
+git clone git@github.com:Andoromain/agent-ennui.git
+./agent-ennui/install.sh
 ```
+
+Le script installe `uv` s'il manque, puis la commande `agent-ennui`. Il utilise ton Chrome s'il est là, sinon il télécharge Chromium.
+
+Mettre à jour : `git pull` puis `./install.sh`. Désinstaller : `uv tool uninstall agent-ennui`.
 
 ## Utilisation
 
 ```bash
 # Lance l'agent sur ton app Laravel locale (Chrome visible)
-agent-ennui --url http://sdainterface.test
+agent-ennui http://sdainterface.test
 
 # Avec un agent spécifique
-agent-ennui --url http://localhost:8000 --agent codex
+agent-ennui http://localhost:8000 --agent codex
 
 # Mode headless (CI/CD)
-agent-ennui --url https://staging.monapp.com --headless --duration 300
+agent-ennui https://staging.monapp.com --headless --duration 5
 
 # Configuration complète
-agent-ennui --config config.yaml
+agent-ennui http://sdainterface.test --config config.yaml
 ```
 
 ## Exemple de session
@@ -157,10 +161,7 @@ Identique à Miroir de Code : Claude Code, Codex, Gemini, Custom.
 
 ## Prérequis
 
-- Python 3.10+
-- Playwright (`playwright install chromium`)
 - Au moins un agent CLI installé (Claude Code recommandé)
-- Chrome/Chromium installé
 
 ## Développement
 

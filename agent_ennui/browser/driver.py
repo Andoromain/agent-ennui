@@ -1,6 +1,7 @@
 """Wrapper Playwright pour navigateur visible (CDP)"""
 import asyncio
 import os
+import shutil
 from pathlib import Path
 from typing import Optional
 
@@ -42,7 +43,9 @@ class BrowserDriver:
                 "--disable-infobars",
             ])
 
+        # Chrome du système s'il existe, sinon le Chromium de Playwright
         self.browser = await self.playwright.chromium.launch(
+            channel="chrome" if shutil.which("google-chrome") else None,
             headless=self.config.headless,
             args=args,
             slow_mo=self.config.slow_mo,
