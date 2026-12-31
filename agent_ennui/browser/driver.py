@@ -58,6 +58,7 @@ class BrowserDriver:
             viewport=viewport,
             user_agent=self.config.user_agent,
             record_video_dir=self.config.video_dir if self.config.record_video else None,
+            ignore_https_errors=True,  # Ignorer erreurs SSL
         )
 
         # Activer CDP pour inspection si visible
